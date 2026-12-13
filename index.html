@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khảo sát vi nhựa trong mỹ phẩm</title>
+<meta name="description" content="Phiếu khảo sát nhãn mỹ phẩm: chụp nhãn, đọc thành phần INCI, sàng lọc vi nhựa và gửi dữ liệu về Google Sheet của nhóm nghiên cứu.">
+<meta name="theme-color" content="#00a86b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#eef5f1);--mute:light-dark(#4a5550,#a9bcb2);--em:#00a86b;--emd:light-dark(#007a4e,#3fd69a);--pk:light-dark(#ffd6e0,#3a1a24);--line:light-dark(#d9e2dd,#1d3a2c);--card:light-dark(#f6faf8,#0a2118);--a:light-dark(#c8102e,#ff6b7f);--b:light-dark(#b85c00,#ffb35c);--c:light-dark(#5b6b63,#9fb3a8)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em}h1{font-size:clamp(28px,5vw,46px);font-weight:800}h2{font-size:clamp(22px,3vw,30px);font-weight:800}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 18px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);font-weight:600;cursor:pointer}
+button.pri{background:var(--em);border-color:var(--em);color:#fff}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+input,select,textarea{border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;width:100%}
+label{font-size:14px;font-weight:600;color:var(--mute);display:block;margin-bottom:4px}label b{color:var(--a)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mute)}
+.tag{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:800;color:#fff}.tA{background:var(--a)}.tB{background:var(--b)}.tC{background:var(--c)}
+.small{font-size:14px;color:var(--mute)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--em);color:#fff;padding:22px 0 18px}
+header p{margin:0;max-width:760px;opacity:.95}
+.acct{background:var(--card);border-bottom:2px solid var(--ink);padding:12px 0}
+.acct .row>div{flex:1 1 220px}.acct input{background:var(--bg)}
+.who{font-weight:600}.off{color:var(--a);font-weight:600}
+</style>
+<header><div class="wrap">
+<h1 id="appName">Khảo sát vi nhựa trong mỹ phẩm</h1>
+<p><span id="unit"></span> Chụp nhãn, đọc thành phần INCI, sàng lọc vi nhựa theo danh mục ba tầng và gửi phiếu về bảng dữ liệu chung của nhóm.</p>
+</div></header>
+<section class="acct"><div class="wrap">
+ <div id="noApi" class="off" hidden>Trang chưa được nối với Google Sheet (mở tệp config.js để dán địa chỉ máy chủ). Vẫn dùng được để soát nhãn và lưu phiếu trên máy.</div>
+ <div id="loginBox" class="row" hidden>
+  <div><label for="lgEmail">Email thành viên</label><input id="lgEmail" type="email" autocomplete="email" inputmode="email"></div>
+  <div><label for="lgCode">Mã truy cập</label><input id="lgCode" type="password" autocomplete="current-password"></div>
+  <button class="pri" id="lgBtn" style="align-self:end">Đăng nhập</button>
+  <span class="small" id="lgMsg" style="flex-basis:100%"></span>
+ </div>
+ <div id="meBox" class="row" hidden><span>Đang nhập liệu với tên <span class="who" id="meName"></span> (<span id="meEmail"></span>)</span><span class="small" id="net"></span><button id="lgOut">Đăng xuất</button></div>
+</div></section>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;padding:24px 0}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{border:2px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--bg)}
+.panel>h3{margin:0;padding:12px 16px;background:var(--pk);font-size:18px;border-bottom:2px solid var(--ink)}
+.pb{padding:16px;display:grid;gap:14px}
+.drop{border:2px dashed var(--emd);border-radius:12px;padding:20px;text-align:center;cursor:pointer;background:var(--card)}
+.drop.on{background:var(--pk)}
+.paste{min-height:48px;border:1.5px dashed var(--line);border-radius:10px;padding:12px;font-size:15px;color:var(--mute);caret-color:transparent;overflow:hidden;max-height:60px}.paste:empty::before{content:attr(data-ph)}.paste:focus{border-color:var(--em)}
+.thumbs{display:flex;gap:10px;flex-wrap:wrap}.thumbs figure{margin:0;position:relative}.thumbs img{height:110px;border-radius:8px;border:1px solid var(--line);display:block}
+.thumbs button{position:absolute;top:4px;right:4px;min-height:30px;padding:0 9px;font-size:13px}
+.f2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}@media(max-width:520px){.f2{grid-template-columns:minmax(0,1fr)}}
+.f2 .full{grid-column:1/-1}
+fieldset{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px 14px;margin:0}legend{font-weight:800;padding:0 6px}
+textarea{min-height:140px;resize:vertical;line-height:1.45}
+#status{font-size:14px;font-weight:600;color:var(--emd);min-height:1.4em}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--em);transition:width .2s}
+.verdict{border-radius:12px;padding:16px 18px;color:#fff}
+.verdict b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1;margin-bottom:6px}
+.vA{background:var(--a)}.vB{background:var(--b)}.vN{background:var(--emd)}.v0{background:var(--card);color:var(--ink);border:1.5px dashed var(--line)}
+.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.counts div{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px}.counts strong{font-size:30px;display:block;line-height:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{padding:3px 9px;border-radius:8px;border:1px solid var(--line);font-size:14px}
+.chip.A{border-color:var(--a);color:var(--a);font-weight:800}.chip.B{border-color:var(--b);color:var(--b);font-weight:800}.chip.C{color:var(--c)}
+.warn{border:2px solid var(--b);border-radius:10px;padding:10px 12px;font-size:15px}
+.sendbox{border:2px solid var(--em);border-radius:12px;padding:14px;display:grid;gap:10px}
+#sendMsg{font-weight:600}
+</style>
+<main class="wrap">
+<div class="grid">
+ <section class="panel">
+  <h3>1. Phiếu mẫu</h3>
+  <div class="pb">
+   <fieldset><legend>Ảnh nhãn</legend><div class="pb" style="padding:0">
+   <div class="drop" id="drop" tabindex="0" role="button" aria-label="Chọn ảnh nhãn">
+    <strong>Kéo thả ảnh vào đây hoặc bấm để chọn</strong><br><span class="small">Tối đa 4 ảnh (mặt trước, mặt sau, vùng thành phần). Trên máy tính có thể dán ảnh bằng Ctrl+V (⌘+V).</span>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+   </div>
+   <div class="paste" id="paste" contenteditable="true" role="textbox" aria-label="Ô dán ảnh" inputmode="none" data-ph="Dán ảnh vào đây: nhấn giữ ô này rồi chọn Dán (điện thoại), hoặc bấm vào rồi Ctrl+V"></div>
+   <div class="row"><button id="camBtn" type="button">Chụp ảnh bằng điện thoại</button>
+    <input type="file" id="cam" accept="image/*" capture="environment" hidden></div>
+   <div class="thumbs" id="thumbs"></div>
+   <div class="row"><button class="pri" id="ocrBtn" disabled>Đọc nhãn</button></div>
+   <div id="status" role="status"></div>
+   <div class="bar" id="bar" hidden><i id="barI"></i></div>
+   <p class="small" style="margin:0">Nhận dạng chữ chạy ngay trên máy; lần đọc đầu tiên tải bộ nhận dạng khoảng 8 MB. Chụp thẳng, đủ sáng, chỉ lấy vùng thành phần. Luôn soát lại danh sách với ảnh.</p>
+   </div></fieldset>
+
+   <fieldset><legend>Thông tin thu mẫu</legend><div class="f2">
+    <div><label for="fMa">Mã mẫu <b>*</b></label><div class="row" style="flex-wrap:nowrap"><input id="fMa" placeholder="VD: HN-LVD-20261213-01"><button type="button" id="maBtn" title="Tạo mã tự động" style="padding:0 12px">Tạo</button></div></div>
+    <div><label for="fNgay">Ngày thu mẫu</label><input id="fNgay" type="date"></div>
+    <div><label for="fTinh">Tỉnh/thành</label><input id="fTinh" list="dsTinh" placeholder="Gõ hoặc chọn"><datalist id="dsTinh"></datalist></div>
+    <div><label for="fLoai">Loại điểm bán</label><select id="fLoai"></select></div>
+    <div class="full"><label for="fDiem">Tên điểm bán, địa chỉ hoặc đường link</label><input id="fDiem"></div>
+   </div></fieldset>
+
+   <fieldset><legend>Sản phẩm</legend><div class="f2">
+    <div class="full"><label for="pName">Tên sản phẩm <b>*</b></label><input id="pName"></div>
+    <div><label for="pBrand">Thương hiệu</label><input id="pBrand"></div>
+    <div><label for="fXuat">Xuất xứ (nước sản xuất)</label><input id="fXuat" list="dsNuoc"><datalist id="dsNuoc"></datalist></div>
+    <div class="full"><label for="pCat">Nhóm sản phẩm</label><select id="pCat"></select></div>
+    <div><label for="fGia">Giá (VNĐ)</label><input id="fGia" inputmode="numeric" placeholder="VD: 125000"></div>
+    <div><label for="fDung">Dung tích, khối lượng</label><input id="fDung" placeholder="VD: 100 g; 250 mL"></div>
+    <div class="full"><label for="fLo">Số lô, hạn sử dụng</label><input id="fLo"></div>
+   </div></fieldset>
+
+   <div><label for="inci">Danh sách thành phần INCI <b>*</b> (sửa được)</label>
+   <textarea id="inci" placeholder="Aqua, Glycerin, Polyethylene, Acrylates Copolymer, ..."></textarea></div>
+   <div><label for="fNote">Ghi chú</label><input id="fNote" placeholder="VD: nhãn bị rách một phần; có hạt nhìn thấy bằng mắt"></div>
+   <div class="row"><button class="pri" id="anBtn">Phân tích</button><button id="demoBtn">Thử với nhãn mẫu</button><button id="clrBtn">Phiếu mới</button></div>
+  </div>
+ </section>
+
+ <section class="panel" aria-live="polite">
+  <h3>2. Kết quả và gửi phiếu</h3>
+  <div class="pb">
+   <div id="res"><div class="verdict v0"><b>Chưa có dữ liệu</b>Nhập hoặc đọc thành phần rồi bấm Phân tích.</div></div>
+   <div class="sendbox" id="sendBox" hidden>
+    <div class="row"><button class="pri" id="sendBtn">Gửi phiếu lên bảng dữ liệu</button><button id="dlBtn">Tải báo cáo</button><button id="cpBtn">Sao chép báo cáo</button></div>
+    <div id="sendMsg" role="status"></div>
+   </div>
+  </div>
+ </section>
+</div>
+</main>
+
+<style>
+.band{background:var(--pk);padding:24px 0;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.band .small{color:inherit}
+.st{font-weight:800;font-size:14px}.st.ok{color:var(--emd)}.st.wait{color:var(--b)}.st.err{color:var(--a)}
+td button{min-height:36px;padding:0 10px;font-size:14px}
+</style>
+<section class="band"><div class="wrap">
+<h2>Phiếu trên máy này</h2>
+<p class="small">Phiếu được lưu trên máy trước, rồi gửi lên bảng dữ liệu. Khi mất mạng, phiếu nằm ở trạng thái “Chờ gửi” và tự gửi lại khi có mạng (cần đăng nhập).</p>
+<div class="scroll"><table class="stack" id="qT"><thead><tr><th>Lưu lúc</th><th>Mã mẫu</th><th>Sản phẩm</th><th>Kết luận</th><th>Trạng thái</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="row" style="margin-top:10px"><button id="sendAll">Gửi tất cả phiếu chờ</button><button id="csvBtn">Tải CSV các phiếu</button><button id="clrSent">Xóa phiếu đã gửi khỏi máy</button><span class="small" id="qMsg"></span></div>
+<details style="margin-top:14px"><summary style="font-weight:800;cursor:pointer;min-height:30px">Phiếu tôi đã gửi lên bảng dữ liệu</summary>
+<div class="row" style="margin:8px 0"><button id="listBtn">Tải danh sách từ máy chủ</button><span class="small" id="listMsg"></span></div>
+<div class="scroll"><table class="stack" id="sT"><thead><tr><th>Nhận lúc</th><th>Mã mẫu</th><th>Sản phẩm</th><th>Kết luận</th><th>Ảnh</th></tr></thead><tbody></tbody></table></div>
+</details>
+</div></section>
+
+<style>
+.ref{padding:28px 0 40px}
+.ref details{border:1.5px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:12px}
+.ref summary{font-weight:800;cursor:pointer;min-height:30px}
+.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px}@media(max-width:760px){.legend{grid-template-columns:minmax(0,1fr)}}
+.legend div{border-left:6px solid;padding:6px 12px}
+</style>
+<section class="ref wrap">
+<h2>Danh mục đối chiếu</h2>
+<div class="legend">
+ <div style="border-color:var(--a)"><strong>Tầng A: mặc định là vi nhựa</strong><br><span class="small">Polyme tổng hợp gần như luôn ở dạng hạt rắn, không tan.</span></div>
+ <div style="border-color:var(--b)"><strong>Tầng B: cần xác minh dạng tồn tại</strong><br><span class="small">Cùng tên INCI có thể là hạt rắn, nhũ tương tạo màng hay gel.</span></div>
+ <div style="border-color:var(--c)"><strong>Tầng C: ngoài phạm vi</strong><br><span class="small">Polyme tan (&gt;2 g/L), lỏng hoặc tự nhiên chưa biến tính.</span></div>
+</div>
+<details><summary>Xem toàn bộ danh mục (<span id="dbN"></span> tên)</summary><div class="scroll"><table class="stack" id="dbT"><thead><tr><th>Tên INCI</th><th>Polyme</th><th>Chức năng</th><th>Tầng</th></tr></thead><tbody></tbody></table></div></details>
+<details><summary>Cơ sở và giới hạn</summary>
+<p>Danh mục tổng hợp từ ECHA (2019, 19 polyme dùng trong mỹ phẩm, theo Guzik et al. 2023, <em>Cosmetics</em> 10(2):67), UNEP (2015)/Leslie (2014) Bảng 2.1, danh sách Beat the Microbead, Quy định (EU) 2023/2055 và hướng dẫn Cosmetics Europe/EFfCI (2024), bổ sung một số tên ít gặp. Việc xếp tầng là đánh giá theo định nghĩa của EU, không phải phân loại pháp lý chính thức.</p>
+<p>Tên INCI không cho biết dạng hạt, kích thước hay hàm lượng. Kết luận là sàng lọc theo nhãn; để khẳng định cần phân lập hạt và nhận dạng bằng FTIR/Raman.</p>
+</details>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CFG=Object.assign({API_URL:'',TEN_DU_AN:'',DON_VI:''},window.APP_CONFIG||{});
+if(CFG.TEN_DU_AN){$('#appName').textContent=CFG.TEN_DU_AN;document.title=CFG.TEN_DU_AN}
+$('#unit').textContent=CFG.DON_VI?CFG.DON_VI+'.':'';
+
+// [INCI, polyme, chức năng, tầng, bí danh]
+const DB=[
+['Polyethylene','PE (LDPE/HDPE)','Hạt mài mòn, tạo màng, kiểm soát độ nhớt, kết dính bột','A',['PE','Polyethylene beads','Polyethene']],
+['Polypropylene','PP','Tạo khối, tăng độ nhớt, hạt mài mòn','A',['PP']],
+['Polymethyl Methacrylate','PMMA','Vi cầu mang hoạt chất, tạo màng, hiệu ứng soft-focus','A',['PMMA']],
+['Methyl Methacrylate Crosspolymer','PMMA khâu mạng','Vi cầu làm mờ, tạo cảm giác mịn','A',[]],
+['Nylon-12','PA-12','Bột vi cầu tạo khối, làm mờ, kiểm soát độ nhớt','A',['Nylon 12','Polyamide-12','Polylaurolactam']],
+['Nylon-6','PA-6','Bột tạo khối, kiểm soát độ nhớt','A',['Nylon 6','Polycaprolactam']],
+['Nylon-6/12','PA-6/12','Bột tạo khối','A',['Nylon 6/12']],
+['Nylon-66','PA-66','Bột/sợi tạo kết cấu (mascara)','A',['Nylon 66','Nylon-6/6']],
+['Polyamide-5','PA','Bột tạo khối','A',[]],
+['Polyethylene Terephthalate','PET','Nhũ/glitter, tạo màng, keo dính','A',['PET','Polyester terephthalate']],
+['Polybutylene Terephthalate','PBT','Tạo màng, kiểm soát độ nhớt','A',['PBT']],
+['Polyethylene Isoterephthalate','PEI-T','Tạo khối, glitter, cố định tóc','A',[]],
+['Polystyrene','PS','Vi cầu, tạo màng','A',['PS']],
+['PTFE','Polytetrafluoroethylene','Bột tạo độ trơn, tạo khối, kết dính','A',['Polytetrafluoroethylene','Teflon','Tetrafluoroethylene']],
+['Polytetrafluoroethylene Acetoxypropyl Betaine','PTFE biến tính','Bột dưỡng da, tạo độ trơn','A',[]],
+['Polyurethane Crosspolymer-1','PU khâu mạng','Bột đàn hồi, kết dính','A',[]],
+['Polyurethane Crosspolymer-2','PU khâu mạng','Bột đàn hồi, tạo màng','A',[]],
+['Styrene/Acrylates Copolymer','Styren-acrylat','Vi cầu màu, làm đục (có thể là nhũ tương tạo màng)','A',['Styrene Acrylates Copolymer']],
+['Styrene/VP Copolymer','Styren-vinylpyrrolidon','Chất làm đục dạng hạt latex (opacifier) trong sữa tắm, dầu gội','A',['Styrene VP Copolymer','Styrene/Vinylpyrrolidone Copolymer']],
+['Polymethylsilsesquioxane','Nhựa silicone dạng cầu','Vi cầu làm mờ, cảm giác mịn','A',[]],
+['Ethylene/Acrylic Acid Copolymer','EAA','Tạo màng, tạo gel (son, chống nắng)','A',['Ethylene Acrylic Acid Copolymer','Ethylene/Acrylate Copolymer']],
+['Polylactic Acid','PLA','Hạt mài mòn “sinh học” (chỉ miễn trừ khi chứng minh phân hủy)','A',['PLA','Polylactide']],
+['Acrylates Copolymer','Copolyme acrylat','Thường là nhũ tương tạo màng, làm đặc; đôi khi vi cầu','B',[]],
+['Acrylates Crosspolymer','Acrylat khâu mạng','Vi cầu hấp phụ dầu hoặc chất làm đặc','B',[]],
+['Acrylates/C10-30 Alkyl Acrylate Crosspolymer','Carbomer biến tính','Chất làm đặc, ổn định nhũ tương','B',['Acrylates C10-30 Alkyl Acrylate Crosspolymer']],
+['Carbomer','Poly(acrylic acid) khâu mạng','Bột trương nở thành gel','B',[]],
+['Sodium Polyacrylate','Polyacrylat natri','Làm đặc, hấp thụ nước','B',[]],
+['Polyacrylamide','Polyacrylamid','Làm đặc, tạo màng','B',[]],
+['Ethylene/VA Copolymer','EVA','Tạo màng, tạo khối','B',['Ethylene/Vinyl Acetate Copolymer','Polyethylene Vinyl Acetate']],
+['Ethylene/Methacrylate Copolymer','Ethylene-methacrylat','Tạo màng','B',['Ethylene/Methylacrylate Copolymer']],
+['Ethylene/Propylene/Styrene Copolymer','Olefin-styren','Kiểm soát độ nhớt (gel dầu)','B',[]],
+['Butylene/Ethylene/Styrene Copolymer','Olefin-styren','Kiểm soát độ nhớt (gel dầu)','B',[]],
+['Allyl Stearate/VA Copolymer','Copolyme vinyl','Tạo màng, cố định tóc','B',[]],
+['Dimethicone Crosspolymer','Elastomer silicone','Gel/bột tạo cảm giác mịn','B',[]],
+['Dimethicone/Vinyl Dimethicone Crosspolymer','Elastomer silicone','Gel/bột, hiệu ứng blurring','B',[]],
+['Vinyl Dimethicone/Methicone Silsesquioxane Crosspolymer','Bột elastomer silicone','Bột làm mờ, cảm giác mịn','B',[]],
+['Allyl Methacrylates Crosspolymer','Methacrylat xốp','Vi cầu hấp phụ dầu','B',[]],
+['Lauryl Methacrylate/Glycol Dimethacrylate Crosspolymer','Methacrylat xốp','Vi cầu hấp phụ dầu, bao nang','B',[]],
+['Trimethylsiloxysilicate','Nhựa silicone MQ','Tạo màng (trang điểm lâu trôi)','B',[]],
+['Cellulose Acetate','Cellulose biến tính','Hạt/vi cầu (cần chứng minh phân hủy)','B',['Polycellulose Acetate']],
+['Polyethylene Glycol','PEG','Dung môi, giữ ẩm (tan)','C',['PEG']],
+['Polypropylene Glycol','PPG','Dung môi, giữ ẩm (tan)','C',['PPG']],
+['Polyvinyl Alcohol','PVA','Tạo màng tan','C',['PVA']],
+['PVP','Polyvinylpyrrolidone','Tạo màng tan','C',['Polyvinylpyrrolidone','Povidone']],
+['VP/VA Copolymer','Copolyme vinyl tan','Cố định tóc, tạo màng tan','C',[]],
+['Hydroxyethylcellulose','HEC','Làm đặc (tan)','C',['Hydroxyethyl Cellulose']],
+['Hydroxypropyl Cellulose','HPC','Làm đặc (tan)','C',[]],
+['Hydroxypropyl Methylcellulose','HPMC','Làm đặc (tan)','C',['Hypromellose']],
+['Dimethicone','PDMS lỏng','Silicone lỏng, làm mềm','C',['Polydimethylsiloxane']],
+['Polybutene','Polybuten','Polyme lỏng tạo bóng','C',[]],
+['Cellulose','Polyme tự nhiên','Hạt mài mòn thay thế','C',[]],
+// Tên khó nhận diện: ít gặp, không có chữ “poly”, hoặc tên thương mại
+['Oxidized Polyethylene','PE oxy hóa','Hạt/sáp PE, tạo màng, kết dính','A',[]],
+['Ethylene/Propylene Copolymer','PE-PP','Hạt mài mòn (đã xác nhận bằng FTIR ở Sri Lanka)','A',['Ethylene Propylene Copolymer']],
+['Ethylene/Octene Copolymer','Polyolefin','Bột, tạo kết cấu','A',[]],
+['Polyvinyl Chloride','PVC','Hạt (từng phát hiện trong sản phẩm tẩy da chết)','A',['PVC']],
+['HDI/Trimethylol Hexyllactone Crosspolymer','PU dạng bột','Bột làm mờ, cảm giác mịn (tên không có chữ “polyurethane”)','A',[]],
+['HDI/PPG/Polycaprolactone Crosspolymer','PU dạng bột','Bột đàn hồi, làm mờ','A',[]],
+['Methyl Methacrylate/Glycol Dimethacrylate Crosspolymer','PMMA khâu mạng','Vi cầu hấp phụ dầu','A',[]],
+['Styrene/Acrylates/Ammonium Methacrylate Copolymer','Styren-acrylat','Chất làm đục dạng hạt latex','A',[]],
+['Polymethyl Methacrylate/Acrylates Copolymer','PMMA biến tính','Vi cầu','A',[]],
+['Melamine/Formaldehyde Resin','Nhựa melamin','Vỏ bao nang hương liệu (EU: lộ trình 2029)','A',['Melamine Formaldehyde Resin']],
+['Polyamide-3','Polyamit','Tạo gel dầu, tạo màng','B',[]],
+['Polyamide-8','Polyamit','Tạo gel dầu','B',[]],
+['Polyamide-1','Polyamit','Tạo gel dầu (son)','B',[]],
+['Polyimide-1','Polyimit','Tạo màng (tóc, trang điểm)','B',[]],
+['Polyvinyl Acetate','PVAc','Tạo màng','B',['PVAc']],
+['Polyvinyl Butyral','PVB','Tạo màng (sơn móng)','B',[]],
+['Nitrocellulose','Cellulose nitrat','Tạo màng sơn móng (ngoại lệ tạo màng)','B',['Cellulose Nitrate']],
+['Cellulose Acetate Butyrate','Cellulose biến tính','Tạo màng sơn móng','B',[]],
+['Tosylamide/Formaldehyde Resin','Nhựa tosylamit','Tạo màng sơn móng','B',[]],
+['Acrylates/Dimethicone Copolymer','Acrylat-silicone','Tạo màng chống trôi','B',[]],
+['Acrylates/Polytrimethylsiloxymethacrylate Copolymer','Acrylat-silicone','Tạo màng lâu trôi','B',[]],
+['Acrylates/Ethylhexyl Acrylate Copolymer','Copolyme acrylat','Tạo màng','B',[]],
+['Acrylates/Octylacrylamide Copolymer','Copolyme acrylat','Tạo màng, cố định tóc','B',[]],
+['Polyacrylate Crosspolymer-6','Polyacrylat khâu mạng','Làm đặc','B',[]],
+['Ammonium Acryloyldimethyltaurate/VP Copolymer','Copolyme taurat','Làm đặc dạng gel','B',[]],
+['Hydrogenated Styrene/Butadiene Copolymer','Copolyme styren','Tạo gel dầu','B',[]],
+['Hydrogenated Styrene/Isoprene Copolymer','Copolyme styren','Tạo gel dầu','B',[]],
+['VP/Eicosene Copolymer','Copolyme vinylpyrrolidon','Tạo màng chống nước','B',['PVP/Eicosene Copolymer']],
+['VP/Hexadecene Copolymer','Copolyme vinylpyrrolidon','Tạo màng chống nước','B',['PVP/Hexadecene Copolymer']],
+['Polysilicone-11','Elastomer silicone','Gel/bột làm mờ','B',[]],
+['Diphenyl Dimethicone/Vinyl Diphenyl Dimethicone/Silsesquioxane Crosspolymer','Bột silicone','Bột làm mờ','B',[]],
+['Synthetic Wax','Sáp polyethylene tổng hợp','Tạo cấu trúc (son, mascara); bản chất là PE phân tử thấp','B',[]],
+['Polyethylene Wax','Sáp PE','Tạo cấu trúc','B',[]],
+['Hydrogenated Polyisobutene','Polyme lỏng','Làm mềm (lỏng)','C',[]],
+['Polyisobutene','Polyme lỏng','Tạo độ dính, bóng','C',[]],
+['Polysorbate 20','Chất nhũ hóa tan','Nhũ hóa (không phải vi nhựa)','C',['Polysorbate-20']],
+['Calcium Aluminum Borosilicate','Thủy tinh','Nhũ khoáng/thủy tinh, KHÔNG phải nhựa','C',[]],
+['Microcrystalline Cellulose','Polyme tự nhiên','Hạt mài mòn thay thế','C',[]]
+];
+// Họ tên có số hiệu hoặc tên chung
+const FAM=[
+[/^nylon[\s-]?\d/,'Nylon (polyamit)','PA','Bột, sợi','A'],
+[/^polyurethane[\s-]?crosspolymer/,'Polyurethane Crosspolymer-x','PU khâu mạng','Bột đàn hồi','A'],
+[/^polyurethane[\s-]?\d+$/,'Polyurethane-x','PU tuyến tính','Chủ yếu tạo màng dạng phân tán','B'],
+[/^polyurethane$/,'Polyurethane','PU','Tạo màng','B'],
+[/^polyacrylate[\s-]?\d+$/,'Polyacrylate-x','Polyacrylat','Làm đặc, kiểm soát độ nhớt','B'],
+[/^polyester[\s-]?\d+$/,'Polyester-x','Polyeste','Tạo màng, glitter','B'],
+[/^polyquaternium[\s-]?\d+$/,'Polyquaternium-x','Polyme cation','Dưỡng tóc (đa số tan)','C'],
+[/^(peg|ppg)[\s-]?\d+/,'PEG-x / PPG-x','Polyete tan','Dung môi, chất nhũ hóa','C'],
+[/(acrylat|methacrylat|styren|vinyl|vp|ethylene|propylene|butylene|silsesquioxane).*[a-z]?olymer/,'Copolyme/crosspolymer tổng hợp khác','Chưa có trong danh mục','Cần xem xét dạng tồn tại','B']
+];
+
+const norm=s=>s.replace(/-([0-9lIi|oO]{1,3})(?![A-Za-z])/g,(m,g)=>/\d/.test(g)?'-'+g.replace(/[lIi|]/g,'1').replace(/[oO]/g,'0'):m).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[–—]/g,'-').replace(/\s*\/\s*/g,'/').replace(/\s*-\s*/g,'-').replace(/[^a-z0-9/\- ]/g,' ').replace(/\s+/g,' ').trim();
+const IDX=[];DB.forEach((d,i)=>{[d[0],...d[4]].forEach(n=>IDX.push([norm(n),i]))});
+const lev=(a,b)=>{if(Math.abs(a.length-b.length)>3)return 9;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]==b[j-1]?0:1));p=c}return p[b.length]};
+
+function split(txt){
+ let t=txt.replace(/\r/g,'').replace(/^[\s\S]*?(ingredients|thành phần|thanh phan|composition|inci)\s*[:：]/i,'');
+ t=t.replace(/\b(may contain|peut contenir|\+\/-)\b[:\s]*/gi,',');
+ return t.split(/[,;•·\n]|\s\.\s/).map(s=>s.replace(/^[\s*.\-–]+|[\s*.]+$/g,'').trim()).filter(s=>s&&s.length<120);
+}
+const VOC=[...new Set(IDX.flatMap(x=>x[0].split(/[\s/\-]+/)).concat(['copolymer','crosspolymer','polymer','acrylates','acrylate']).filter(w=>w.length>=5))];
+function fixW(s){return s.replace(/[a-z0-9]{5,}/g,w=>{if(VOC.includes(w)||/^\d+$/.test(w))return w;let b=w,bd=9;for(const v of VOC){if(Math.abs(v.length-w.length)>2)continue;const d=lev(w,v);if(d<bd||(d===bd&&v.length>b.length)){bd=d;b=v}}return bd<=Math.max(1,Math.floor(w.length/4))?b:w})}
+function match(raw){
+ const c0=[raw,raw.replace(/\(.*?\)/g,'')].map(norm).filter(Boolean);
+ const cands=[...c0,...c0.map(fixW).filter(x=>!c0.includes(x))];
+ const inner=(raw.match(/\((.*?)\)/)||[])[1];if(inner)inner.split(/[,/]/).forEach(x=>cands.push(norm(x)));
+ for(const c of cands){const h=IDX.find(x=>x[0]===c);if(h){const d=DB[h[1]];return{name:d[0],poly:d[1],fn:d[2],tier:d[3],how:c0.includes(c)?'khớp tên':'gần đúng (sửa lỗi đọc chữ)'}}}
+  const c=cands[0];if(c.length>=9){let best=null,bd=9;for(const [n,i] of IDX){if(n.length<9)continue;const dd=lev(c,n);if(dd<bd){bd=dd;best=i}}
+  if(best!=null&&bd<=Math.max(1,Math.floor(c.length/8))){const d=DB[best];return{name:d[0],poly:d[1],fn:d[2],tier:d[3],how:'gần đúng (lỗi chính tả?)'}}}
+ if(raw.split(/\s+/).length<=6)for(const c of cands){for(const f of FAM)if(f[0].test(c))return{name:f[1],poly:f[2],fn:f[3],tier:f[4],how:c0.includes(c)?'theo họ tên':'theo họ tên (sửa lỗi đọc chữ)'}}
+ return null;
+}
+
+// Tìm tên INCI trong chuỗi dính liền (ảnh mất dấu phẩy)
+const LONG=IDX.filter(x=>x[0].length>=8).sort((a,b)=>b[0].length-a[0].length);
+function scanIn(raw){
+ let s=' '+norm(raw)+' ';const out=[];
+ for(const [n,i] of LONG){let k=s.indexOf(' '+n+' ');while(k>=0){out.push({at:k,i});s=s.slice(0,k+1)+'#'.repeat(n.length)+s.slice(k+1+n.length);k=s.indexOf(' '+n+' ')}}
+ return out.sort((a,b)=>a.at-b.at).map(o=>{const d=DB[o.i];return{name:d[0],poly:d[1],fn:d[2],tier:d[3],how:'tìm thấy trong chuỗi dính liền'}});
+}
+const KW=[[/micro ?beads?|scrub beads?|exfoliating beads?|polyethylene beads?/,'microbeads'],[/\bbeads?\b|spheres?\b|microspheres?/,'beads/microspheres'],[/hat massage|hat li ti|hat nhua|hat vi cau|hat scrub|hat tay|vi hat/,'hạt massage / hạt li ti / vi hạt'],[/glitter|kim tuyen|nhu lap lanh|shimmer particles?/,'glitter / kim tuyến'],[/encapsulated|microcapsules?|vi nang|bao nang/,'vi nang / bao nang']];
+function words(t){const s=norm(t);return KW.filter(k=>k[0].test(s)).map(k=>k[1])}
+
+
+const CATS=[
+['scrub','Rửa trôi: tẩy tế bào chết, sữa rửa mặt','17/10/2023 (microbead tẩy/làm sạch); 17/10/2027 (vi nhựa khác)','01/01/2028'],
+['tooth','Kem đánh răng','17/10/2023 (microbead); 17/10/2027','01/01/2028'],
+['rinse','Rửa trôi khác: sữa tắm, dầu gội, dầu xả','17/10/2027','01/01/2029'],
+['leave','Lưu trên da: kem dưỡng, chống nắng','17/10/2029','01/01/2030'],
+['makeup','Trang điểm, son môi, sơn móng','17/10/2035','31/12/2030'],
+['other','Khác, chưa xác định','—','—']
+];
+$('#pCat').innerHTML=CATS.map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join('');
+const TINH=['Hà Nội','TP. Hồ Chí Minh','Hải Phòng','Đà Nẵng','Huế','Cần Thơ','An Giang','Bắc Ninh','Cà Mau','Cao Bằng','Đắk Lắk','Điện Biên','Đồng Nai','Đồng Tháp','Gia Lai','Hà Tĩnh','Hưng Yên','Khánh Hòa','Lai Châu','Lạng Sơn','Lào Cai','Lâm Đồng','Nghệ An','Ninh Bình','Phú Thọ','Quảng Ngãi','Quảng Ninh','Quảng Trị','Sơn La','Tây Ninh','Thái Nguyên','Thanh Hóa','Tuyên Quang','Vĩnh Long'];
+$('#dsTinh').innerHTML=TINH.map(t=>`<option value="${esc(t)}">`).join('');
+$('#dsNuoc').innerHTML=['Việt Nam','Hàn Quốc','Nhật Bản','Trung Quốc','Thái Lan','Đài Loan','Mỹ','Pháp','Đức','Anh','Ý','Ấn Độ','Indonesia','Malaysia','Không ghi'].map(t=>`<option value="${esc(t)}">`).join('');
+const LOAI=['','Siêu thị','Cửa hàng/chuỗi mỹ phẩm','Nhà thuốc','Chợ truyền thống','Cửa hàng tạp hóa','Sàn thương mại điện tử','Website, mạng xã hội','Khác'];
+$('#fLoai').innerHTML=LOAI.map(t=>`<option value="${esc(t)}">${esc(t||'Chọn…')}</option>`).join('');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+$('#fNgay').value=today();
+
+$('#dbN').textContent=DB.length;
+$('#dbT tbody').innerHTML=DB.map(d=>`<tr><td><strong>${esc(d[0])}</strong>${d[4].length?`<br><span class="small">${esc(d[4].join(', '))}</span>`:''}</td><td>${esc(d[1])}</td><td>${esc(d[2])}</td><td><span class="tag t${d[3]}">${d[3]}</span></td></tr>`).join('');
+
+// ---------- thông tin phiếu ----------
+const F={ma:'#fMa',ngay:'#fNgay',tinh:'#fTinh',loai:'#fLoai',diem:'#fDiem',ten:'#pName',hieu:'#pBrand',xuat:'#fXuat',gia:'#fGia',dung:'#fDung',lo:'#fLo',note:'#fNote'};
+function info(){const o={};for(const k in F)o[k]=$(F[k]).value.trim();o.nhom=CATS.find(c=>c[0]===$('#pCat').value)[1];return o}
+
+let last=null;
+function analyze(){
+ const items=split($('#inci').value);
+ if(!items.length){$('#res').innerHTML='<div class="verdict v0"><b>Chưa có thành phần</b>Hãy nhập danh sách INCI hoặc đọc từ ảnh.</div>';last=null;$('#sendBox').hidden=true;return null}
+ const rows=items.map((r,i)=>{const m=match(r);return{pos:i+1,raw:r,m,sub:!m&&r.split(/\s+/).length>=3?scanIn(r):[]}});
+ const hits=rows.flatMap(r=>r.m?[{pos:r.pos,raw:r.raw,m:r.m}]:r.sub.map(m=>({pos:r.pos,raw:r.raw,m})));
+ const A=hits.filter(r=>r.m.tier==='A'),B=hits.filter(r=>r.m.tier==='B'),C=hits.filter(r=>r.m.tier==='C');
+ const warn=words($('#inci').value);
+ const v=A.length?['vA','CÓ vi nhựa','Nhãn ghi '+A.length+' tên INCI thuộc tầng A (mặc định là vi nhựa dạng hạt rắn).']
+  :B.length?['vB','CÓ THỂ có vi nhựa','Không có tên tầng A; có '+B.length+' polyme tầng B, cần xác minh dạng tồn tại (hạt rắn hay tạo màng/gel).']
+  :warn.length?['vB','CẦN KIỂM TRA','Không có tên INCI vi nhựa trong danh mục, nhưng nhãn có từ mô tả hạt; cần xem thành phần cụ thể của hạt.']:['vN','KHÔNG phát hiện','Không có tên INCI nào thuộc danh mục vi nhựa tầng A hoặc B.'];
+ const cat=CATS.find(c=>c[0]===$('#pCat').value);
+ last={date:new Date(),info:info(),cat,rows,A,B,C,v,warn,n:items.length};
+ $('#res').innerHTML=`<div class="pb" style="padding:0"><div class="verdict ${v[0]}"><b>${v[1]}</b>${esc(v[2])}</div>
+ <div class="counts"><div><strong style="color:var(--a)">${A.length}</strong>Tầng A</div><div><strong style="color:var(--b)">${B.length}</strong>Tầng B</div><div><strong style="color:var(--c)">${C.length}</strong>Tầng C (ngoài phạm vi)</div></div>
+ ${hits.length?`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Trên nhãn</th><th>Đối chiếu</th><th>Polyme, chức năng</th><th>Tầng</th></tr></thead><tbody>${hits.map(r=>`<tr><td>${r.pos}</td><td>${esc(r.raw)}</td><td>${esc(r.m.name)}<br><span class="small">${esc(r.m.how)}</span></td><td>${esc(r.m.poly)}: ${esc(r.m.fn)}</td><td><span class="tag t${r.m.tier}">${r.m.tier}</span></td></tr>`).join('')}</tbody></table></div>`:''}
+ ${warn.length?`<div class="warn"><b>Từ mô tả hạt trên nhãn:</b> ${esc(warn.join('; '))}. Hạt có thể là nhựa (PE, PMMA, nylon…) hoặc tự nhiên (silica, cellulose, vỏ hạt); kiểm tra tên INCI của hạt hoặc phân lập để đo FTIR.</div>`:''}
+ ${rows.some(r=>r.sub.length)?`<p class="small" style="margin:0">Có ${rows.filter(r=>r.sub.length).length} đoạn dính liền (thiếu dấu phẩy khi đọc ảnh) đã được dò tìm tên INCI bên trong. Nên thêm dấu phẩy vào ô thành phần cho chính xác.</p>`:''}
+ <div><label>Toàn bộ ${items.length} thành phần đã tách</label><div class="chips">${rows.map(r=>{const t=r.m?r.m.tier:(r.sub.map(x=>x.tier).sort()[0]||'');return`<span class="chip ${t}">${esc(r.raw)}</span>`}).join('')}</div></div>
+ <p class="small" style="margin:0">Mốc hạn chế cho nhóm “${esc(cat[1])}”: EU 2023/2055: ${esc(cat[2])}; đề xuất cho Việt Nam: ${esc(cat[3])}.</p></div>`;
+ $('#sendBox').hidden=false;
+ return last;
+}
+
+// ---------- báo cáo ----------
+function fmtD(d){d=new Date(d);return d.toLocaleDateString('vi-VN')+' '+d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}
+function reportHTML(r){
+ const I=r.info,tr=x=>`<tr><td>${x.pos}</td><td>${esc(x.raw)}</td><td>${esc(x.m.name)}</td><td>${esc(x.m.poly)}</td><td>${esc(x.m.fn)}</td><td style="font-weight:800;color:${x.m.tier==='A'?'#c8102e':x.m.tier==='B'?'#b85c00':'#5b6b63'}">${x.m.tier}</td></tr>`;
+ const col=r.v[0]==='vA'?'#c8102e':r.v[0]==='vB'?'#b85c00':'#007a4e',row=(k,v)=>`<tr><th>${k}</th><td>${esc(v||'—')}</td></tr>`;
+ return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Báo cáo soát vi nhựa – ${esc(I.ma||I.ten||'mẫu')}</title>
+<style>body{font:15px/1.5 Arial,sans-serif;color:#111;max-width:900px;margin:30px auto;padding:0 20px}h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:22px 0 6px;border-bottom:2px solid #00a86b;padding-bottom:3px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid #ccc;padding:5px 7px;text-align:left;vertical-align:top}th{background:#eef6f2;width:32%}.v{padding:12px 14px;color:#fff;background:${col};border-radius:6px}.v b{font-size:20px}.m{color:#555;font-size:13px}</style></head><body>
+<h1>Báo cáo sàng lọc vi nhựa theo nhãn thành phần INCI</h1><div class="m">${esc(CFG.TEN_DU_AN)}${CFG.DON_VI?' – '+esc(CFG.DON_VI):''}<br>Lập lúc ${esc(fmtD(r.date))}${AUTH?' · Người lập: '+esc(AUTH.name):''}</div>
+<h2>1. Thông tin mẫu</h2><table>${row('Mã mẫu',I.ma)}${row('Ngày thu mẫu',I.ngay)}${row('Tỉnh/thành',I.tinh)}${row('Loại điểm bán',I.loai)}${row('Điểm bán, địa chỉ',I.diem)}${row('Tên sản phẩm',I.ten)}${row('Thương hiệu',I.hieu)}${row('Xuất xứ',I.xuat)}${row('Nhóm sản phẩm',I.nhom)}${row('Giá (VNĐ)',I.gia)}${row('Dung tích, khối lượng',I.dung)}${row('Số lô, hạn sử dụng',I.lo)}${row('Ghi chú',I.note)}${row('Số thành phần trên nhãn',String(r.n))}</table>
+<h2>2. Kết luận sơ bộ</h2><div class="v"><b>${r.v[1]}</b><br>${esc(r.v[2])}</div>
+${r.warn.length?`<p><b>Từ mô tả hạt trên nhãn:</b> ${esc(r.warn.join('; '))}. Cần xác định thành phần của hạt.</p>`:''}<p>Tầng A: ${r.A.length} · Tầng B: ${r.B.length} · Tầng C (ngoài phạm vi): ${r.C.length}</p>
+<h2>3. Thành phần polyme nhận diện được</h2>${(r.A.length+r.B.length+r.C.length)?`<table><tr><th style="width:auto">#</th><th style="width:auto">Trên nhãn</th><th style="width:auto">Tên INCI đối chiếu</th><th style="width:auto">Polyme</th><th style="width:auto">Chức năng</th><th style="width:auto">Tầng</th></tr>${[...r.A,...r.B,...r.C].sort((a,b)=>a.pos-b.pos).map(tr).join('')}</table>`:'<p>Không có thành phần nào thuộc danh mục.</p>'}
+<h2>4. Mốc hạn chế áp dụng cho nhóm sản phẩm</h2><table>${row('Quy định (EU) 2023/2055',r.cat[2])}${row('Đề xuất lộ trình cho Việt Nam',r.cat[3])}${row('Việt Nam hiện hành (Điều 64 NĐ 08/2022/NĐ-CP)','Dừng sản xuất, nhập khẩu sau 31/12/2030')}</table>
+<h2>5. Danh sách thành phần đầy đủ</h2><p>${r.rows.map(x=>esc(x.raw)).join(', ')}</p>
+<h2>6. Phương pháp và giới hạn</h2><p>Danh sách thành phần được đối chiếu với danh mục ${DB.length} tên INCI chia ba tầng: A, mặc định là vi nhựa dạng hạt rắn; B, cần xác minh dạng tồn tại; C, polyme tan, lỏng hoặc tự nhiên, ngoài phạm vi. Danh mục tổng hợp từ ECHA (2019) theo Guzik et al. (2023), UNEP (2015)/Leslie (2014), Beat the Microbead và Quy định (EU) 2023/2055. Việc xếp tầng là đánh giá theo định nghĩa của EU, không phải phân loại pháp lý chính thức. Tên INCI không cho biết dạng hạt, kích thước hay hàm lượng; để khẳng định cần phân lập hạt và nhận dạng bằng FTIR/Raman.</p>
+<h2>Tài liệu tham khảo</h2><p class="m">Guzik, M., Czerwińska-Ledwig, O., &amp; Piotrowska, A. (2023). Cosmetics, 10(2), 67. https://doi.org/10.3390/cosmetics10020067<br>UNEP. (2015). Plastic in cosmetics. Nairobi: United Nations Environment Programme.<br>Commission Regulation (EU) 2023/2055 of 25 September 2023 amending Annex XVII to Regulation (EC) No 1907/2006 as regards synthetic polymer microparticles.<br>Cosmetics Europe &amp; EFfCI. (2024). Guidance on Annex XVII restriction of synthetic polymer microparticles.<br>Hoang, T. T. T., et al. (2022). IOP Conf. Ser.: Earth Environ. Sci., 964, 012013. https://doi.org/10.1088/1755-1315/964/1/012013</p>
+</body></html>`;
+}
+function reportText(r){
+ const I=r.info,L=[`BÁO CÁO SÀNG LỌC VI NHỰA THEO NHÃN INCI (${fmtD(r.date)})`,`Mã mẫu: ${I.ma||'—'} | Ngày thu: ${I.ngay||'—'} | ${I.tinh||'—'} | ${I.loai||'—'} ${I.diem||''}`,`Sản phẩm: ${I.ten||'—'} | Thương hiệu: ${I.hieu||'—'} | Xuất xứ: ${I.xuat||'—'}`,`Nhóm: ${I.nhom} | Giá: ${I.gia||'—'} | ${I.dung||''}`,`Kết luận: ${r.v[1]}. ${r.v[2]}`,`Tầng A: ${r.A.length}; Tầng B: ${r.B.length}; Tầng C: ${r.C.length}`,''];
+ [...r.A,...r.B,...r.C].sort((a,b)=>a.pos-b.pos).forEach(x=>L.push(`[${x.m.tier}] #${x.pos} ${x.raw} → ${x.m.name} (${x.m.poly}; ${x.m.fn})`));
+ if(r.warn.length)L.push('','Từ mô tả hạt: '+r.warn.join('; '));
+ L.push('',`Mốc EU 2023/2055: ${r.cat[2]}; đề xuất Việt Nam: ${r.cat[3]}.`,'Lưu ý: kết luận dựa trên tên INCI; cần FTIR/Raman để khẳng định.');
+ return L.join('\n');
+}
+const slug=s=>String(s||'').normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
+function save(filename,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+const flash=(sel,t)=>{$(sel).textContent=t;clearTimeout(flash[sel]);flash[sel]=setTimeout(()=>{$(sel).textContent=''},6000)};
+$('#dlBtn').onclick=()=>{const r=analyze();if(r)save('bao-cao-vi-nhua-'+(slug(r.info.ma||r.info.ten)||'mau')+'.html',reportHTML(r),'text/html')};
+$('#cpBtn').onclick=async()=>{const r=analyze();if(!r)return;try{await navigator.clipboard.writeText(reportText(r));flash('#sendMsg','Đã sao chép báo cáo.')}catch{flash('#sendMsg','Không sao chép được.')}};
+
+// ---------- đăng nhập ----------
+let AUTH=null;try{AUTH=JSON.parse(localStorage.getItem('vinhua-auth')||'null')}catch{}
+function drawAuth(){
+ $('#noApi').hidden=!!CFG.API_URL;
+ $('#loginBox').hidden=!CFG.API_URL||!!AUTH;$('#meBox').hidden=!AUTH;
+ if(AUTH){$('#meName').textContent=AUTH.name||AUTH.email;$('#meEmail').textContent=AUTH.email}
+ $('#net').textContent=navigator.onLine?'':'· Đang ngoại tuyến';
+}
+async function api(action,extra={},auth=AUTH){
+ if(!CFG.API_URL)throw new Error('Trang chưa được nối với máy chủ (config.js).');
+ if(!auth)throw new Error('Chưa đăng nhập.');
+ const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),90000);
+ try{
+  const r=await fetch(CFG.API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,email:auth.email,code:auth.code,...extra}),signal:ctl.signal});
+  if(!r.ok)throw new Error('Máy chủ trả lỗi '+r.status+'.');
+  let j;try{j=await r.json()}catch{throw new Error('Máy chủ trả dữ liệu không đọc được. Kiểm tra lại địa chỉ Web app trong config.js.')}
+  if(!j.ok){const e=new Error(j.error||'Lỗi không rõ.');e.auth=!!j.auth;throw e}
+  return j;
+ }catch(e){if(e.name==='AbortError')throw new Error('Quá thời gian chờ máy chủ.');if(e instanceof TypeError)throw new Error('Không kết nối được máy chủ (mất mạng?).');throw e}
+ finally{clearTimeout(t)}
+}
+$('#lgBtn').onclick=async()=>{
+ const a={email:$('#lgEmail').value.trim().toLowerCase(),code:$('#lgCode').value.trim()};
+ if(!a.email||!a.code){$('#lgMsg').textContent='Nhập email và mã truy cập.';return}
+ $('#lgBtn').disabled=true;$('#lgMsg').textContent='Đang kiểm tra…';
+ try{const j=await api('login',{},a);AUTH={...a,name:j.name||a.email};try{localStorage.setItem('vinhua-auth',JSON.stringify(AUTH))}catch{}$('#lgCode').value='';$('#lgMsg').textContent='';drawAuth();sendPending()}
+ catch(e){$('#lgMsg').textContent=e.message}
+ finally{$('#lgBtn').disabled=false}
+};
+$('#lgCode').onkeydown=e=>{if(e.key==='Enter')$('#lgBtn').click()};
+$('#lgOut').onclick=()=>{AUTH=null;try{localStorage.removeItem('vinhua-auth')}catch{}drawAuth()};
+addEventListener('online',()=>{drawAuth();sendPending()});addEventListener('offline',drawAuth);
+drawAuth();
+
+// ---------- kho phiếu trên máy (IndexedDB) ----------
+const store=(()=>{let p=null,mem=new Map();
+ const open=()=>p||(p=new Promise((ok,no)=>{try{const r=indexedDB.open('vinhua',1);r.onupgradeneeded=()=>r.result.createObjectStore('phieu',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}).catch(()=>null));
+ const tx=async(mode,fn)=>{const d=await open();if(!d)return fn(null);return new Promise((ok,no)=>{const t=d.transaction('phieu',mode),r=fn(t.objectStore('phieu'));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
+ return{all:()=>tx('readonly',s=>s?s.getAll():{result:[...mem.values()]}).then(x=>x||[...mem.values()]),put:v=>tx('readwrite',s=>s?s.put(v):mem.set(v.id,v)),del:id=>tx('readwrite',s=>s?s.delete(id):mem.delete(id))};
+})();
+const STT={cho:['wait','Chờ gửi'],gui:['wait','Đang gửi…'],ok:['ok','Đã gửi'],loi:['err','Lỗi']};
+async function drawQ(){
+ const L=(await store.all()).sort((a,b)=>b.taoLuc.localeCompare(a.taoLuc));
+ $('#qT tbody').innerHTML=L.length?L.map(p=>{const s=STT[p.trangThai]||STT.cho;return`<tr><td>${esc(fmtD(p.taoLuc))}</td><td><strong>${esc(p.maMau)}</strong></td><td>${esc(p.tenSP)}<br><span class="small">${esc(p.thuongHieu)}</span></td><td>${esc(p.ketLuan)}</td><td><span class="st ${s[0]}">${s[1]}</span>${p.loi?`<br><span class="small">${esc(p.loi)}</span>`:''}${p.dong?`<br><span class="small">Dòng ${esc(p.dong)}</span>`:''}</td><td><div class="row">${p.trangThai!=='ok'?`<button data-send="${esc(p.id)}">Gửi</button>`:''}<button data-del="${esc(p.id)}">Xóa</button></div></td></tr>`}).join(''):'<tr><td colspan="6" class="small">Chưa có phiếu nào.</td></tr>';
+ return L;
+}
+$('#qT tbody').addEventListener('click',async e=>{
+ const s=e.target.dataset?.send,d=e.target.dataset?.del;
+ if(s){const p=(await store.all()).find(x=>x.id===s);if(p)await sendOne(p);drawQ()}
+ if(d){const b=e.target;if(b.dataset.ok){await store.del(d);drawQ()}else{b.dataset.ok=1;b.textContent='Chắc chắn xóa?';setTimeout(()=>{b.textContent='Xóa';delete b.dataset.ok},4000)}}
+});
+function jpeg(f){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.82))};im.onerror=no;im.src=URL.createObjectURL(f)})}
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+async function buildRecord(r){
+ const I=r.info,imgs=[];for(const m of IMGS)imgs.push(await jpeg(m.file));
+ return{id:uid(),taoLuc:new Date().toISOString(),trangThai:'cho',
+  maMau:I.ma,ngayThu:I.ngay,tinh:I.tinh,loaiDiemBan:I.loai,diemBan:I.diem,tenSP:I.ten,thuongHieu:I.hieu,xuatXu:I.xuat,nhom:I.nhom,gia:I.gia,dungTich:I.dung,soLo:I.lo,ghiChu:I.note,
+  ketLuan:r.v[1],soA:r.A.length,tangA:r.A.map(x=>x.m.name).join('; '),soB:r.B.length,tangB:r.B.map(x=>x.m.name).join('; '),tuMoTa:r.warn.join('; '),
+  inci:r.rows.map(x=>x.raw).join(', '),soTP:r.n,anh:imgs,soAnh:imgs.length};
+}
+async function sendOne(p){
+ if(!AUTH||!CFG.API_URL){p.trangThai='cho';await store.put(p);return false}
+ p.trangThai='gui';await store.put(p);drawQ();
+ try{
+  const {anh,trangThai,loi,dong,...rec}=p;
+  const j=await api('submit',{record:{...rec,anh}});
+  p.trangThai='ok';p.loi='';p.dong=j.row||'';p.anh=[];await store.put(p);return true;
+ }catch(e){p.trangThai='loi';p.loi=e.message;await store.put(p);if(e.auth){AUTH=null;try{localStorage.removeItem('vinhua-auth')}catch{}drawAuth()}return false}
+}
+let sending=false;
+async function sendPending(){
+ if(sending||!AUTH||!CFG.API_URL||!navigator.onLine)return;sending=true;
+ try{for(const p of await store.all())if(p.trangThai!=='ok')await sendOne(p)}finally{sending=false;drawQ()}
+}
+$('#sendBtn').onclick=async()=>{
+ const r=analyze();const m=$('#sendMsg');
+ if(!r){m.textContent='Chưa có danh sách thành phần.';return}
+ const miss=[[r.info.ma,'mã mẫu'],[r.info.ten,'tên sản phẩm']].filter(x=>!x[0]).map(x=>x[1]);
+ if(miss.length){m.textContent='Còn thiếu: '+miss.join(', ')+'.';(r.info.ma?$('#pName'):$('#fMa')).focus();return}
+ const dup=(await store.all()).find(p=>p.maMau===r.info.ma);
+ if(dup&&!$('#sendBtn').dataset.ok){$('#sendBtn').dataset.ok=1;$('#sendBtn').textContent='Mã mẫu đã có trên máy, bấm lần nữa để vẫn gửi';setTimeout(()=>{$('#sendBtn').textContent='Gửi phiếu lên bảng dữ liệu';delete $('#sendBtn').dataset.ok},6000);return}
+ delete $('#sendBtn').dataset.ok;$('#sendBtn').textContent='Gửi phiếu lên bảng dữ liệu';
+ $('#sendBtn').disabled=true;m.textContent='Đang lưu phiếu…';
+ try{
+  const p=await buildRecord(r);await store.put(p);await drawQ();
+  if(!CFG.API_URL){m.textContent='Đã lưu phiếu trên máy (trang chưa nối với Google Sheet).';return}
+  if(!AUTH){m.textContent='Đã lưu phiếu trên máy. Hãy đăng nhập ở đầu trang để gửi.';$('#lgEmail').focus();return}
+  if(!navigator.onLine){m.textContent='Đang ngoại tuyến: phiếu đã lưu, sẽ tự gửi khi có mạng.';return}
+  m.textContent='Đang gửi'+(p.soAnh?' (kèm '+p.soAnh+' ảnh)':'')+'…';
+  const ok=await sendOne(p);await drawQ();
+  m.textContent=ok?'Đã gửi phiếu '+p.maMau+(p.dong?' (dòng '+p.dong+' trong bảng)':'')+'. Bấm “Phiếu mới” để nhập mẫu tiếp theo.':'Chưa gửi được: '+p.loi+' Phiếu vẫn lưu trên máy, có thể gửi lại ở bảng bên dưới.';
+ }catch(e){m.textContent='Không lưu được phiếu: '+e.message}
+ finally{$('#sendBtn').disabled=false}
+};
+$('#sendAll').onclick=async()=>{if(!AUTH){flash('#qMsg','Hãy đăng nhập trước.');return}await sendPending();flash('#qMsg','Đã thử gửi các phiếu chờ.')};
+$('#clrSent').onclick=async()=>{const b=$('#clrSent');if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Bấm lần nữa để xóa phiếu đã gửi';setTimeout(()=>{b.textContent='Xóa phiếu đã gửi khỏi máy';delete b.dataset.ok},4000);return}for(const p of await store.all())if(p.trangThai==='ok')await store.del(p.id);b.textContent='Xóa phiếu đã gửi khỏi máy';delete b.dataset.ok;drawQ()};
+const COLS=[['taoLuc','Lưu lúc'],['trangThai','Trạng thái'],['maMau','Mã mẫu'],['ngayThu','Ngày thu'],['tinh','Tỉnh/thành'],['loaiDiemBan','Loại điểm bán'],['diemBan','Điểm bán'],['tenSP','Tên sản phẩm'],['thuongHieu','Thương hiệu'],['xuatXu','Xuất xứ'],['nhom','Nhóm sản phẩm'],['gia','Giá (VNĐ)'],['dungTich','Dung tích'],['soLo','Số lô/HSD'],['ketLuan','Kết luận'],['soA','Số tầng A'],['tangA','Tầng A'],['soB','Số tầng B'],['tangB','Tầng B'],['tuMoTa','Từ mô tả hạt'],['soTP','Số TP'],['inci','Danh sách INCI'],['ghiChu','Ghi chú'],['soAnh','Số ảnh']];
+$('#csvBtn').onclick=async()=>{const L=await store.all();if(!L.length){flash('#qMsg','Chưa có phiếu.');return}const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';save('phieu-khao-sat-vi-nhua.csv','﻿'+[COLS.map(c=>q(c[1])).join(','),...L.map(p=>COLS.map(c=>q(c[0]==='trangThai'?(STT[p[c[0]]]||STT.cho)[1]:p[c[0]])).join(','))].join('\r\n'),'text/csv')};
+$('#listBtn').onclick=async()=>{
+ $('#listMsg').textContent='Đang tải…';
+ try{const j=await api('list');const L=j.rows||[];
+  $('#sT tbody').innerHTML=L.length?L.map(x=>`<tr><td>${esc(x.nhanLuc)}</td><td><strong>${esc(x.maMau)}</strong></td><td>${esc(x.tenSP)}</td><td>${esc(x.ketLuan)}</td><td>${String(x.anh||'').split(/\s+/).filter(u=>/^https:\/\//.test(u)).map((u,i)=>`<a href="${esc(u)}" target="_blank" rel="noopener">Ảnh ${i+1}</a>`).join(' ')}</td></tr>`).join(''):'<tr><td colspan="5" class="small">Chưa có phiếu nào.</td></tr>';
+  $('#listMsg').textContent=(j.all?'Toàn bộ ':'')+L.length+' phiếu gần nhất.'}
+ catch(e){$('#listMsg').textContent=e.message}
+};
+drawQ().then(sendPending);
+
+// ---------- mã mẫu tự động ----------
+$('#maBtn').onclick=()=>{
+ const T={'Hà Nội':'HN','TP. Hồ Chí Minh':'HCM','Hải Phòng':'HP','Đà Nẵng':'DN','Huế':'HUE','Cần Thơ':'CT'};
+ const t=$('#fTinh').value.trim(),tt=T[t]||slug(t).split('-').map(w=>w[0]||'').join('').toUpperCase()||'VN';
+ const who=AUTH?slug(AUTH.name||AUTH.email.split('@')[0]).split('-').map(w=>w[0]||'').join('').toUpperCase():'X';
+ const d=($('#fNgay').value||today()).replace(/-/g,'');
+ let n=1;try{n=+(localStorage.getItem('vinhua-stt-'+d)||0)+1;localStorage.setItem('vinhua-stt-'+d,n)}catch{}
+ $('#fMa').value=`${tt}-${who}-${d}-${String(n).padStart(2,'0')}`;
+};
+
+// ---------- ảnh ----------
+let IMGS=[];
+function drawThumbs(){$('#ocrBtn').disabled=!IMGS.length;$('#thumbs').innerHTML=IMGS.map((m,i)=>`<figure><img src="${m.url}" alt="Ảnh nhãn ${i+1}"><button data-i="${i}" aria-label="Bỏ ảnh">×</button></figure>`).join('')}
+$('#thumbs').addEventListener('click',e=>{const i=e.target.dataset?.i;if(i!=null){URL.revokeObjectURL(IMGS[i].url);IMGS.splice(+i,1);drawThumbs()}});
+function addFiles(fl){[...fl].filter(f=>f.type.startsWith('image/')).forEach(f=>IMGS.push({file:f,url:URL.createObjectURL(f)}));IMGS=IMGS.slice(0,4);drawThumbs()}
+const dz=$('#drop');dz.onclick=()=>$('#file').click();dz.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#file').click()}};
+$('#file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+$('#camBtn').onclick=()=>$('#cam').click();$('#cam').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');
+dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');addFiles(e.dataTransfer.files)};
+document.addEventListener('paste',e=>{
+ const it=[...(e.clipboardData?.items||[])],im=it.filter(x=>x.kind==='file'&&x.type.startsWith('image/')).map(x=>x.getAsFile()).filter(Boolean);
+ const pz=$('#paste');
+ if(im.length){e.preventDefault();addFiles(im.map((f,i)=>f.name&&f.name!=='image.png'?f:new File([f],'anh-dan-'+Date.now()+'-'+i+'.png',{type:f.type})));$('#status').textContent='Đã dán '+im.length+' ảnh. Bấm “Đọc nhãn”.';pz.textContent='';return}
+ const t=e.clipboardData?.getData('text')||'',tg=e.target;
+ if(tg===pz||!(tg.closest&&tg.closest('input,textarea,select'))){if(t.trim()){e.preventDefault();$('#inci').value=t.trim();pz.textContent='';analyze();$('#status').textContent='Đã dán danh sách thành phần.'}else if(tg===pz){e.preventDefault();$('#status').textContent='Bộ nhớ tạm không có ảnh. Hãy sao chép ảnh trước rồi dán.'}}
+});
+$('#paste').addEventListener('input',()=>{setTimeout(()=>{const pz=$('#paste');const ims=[...pz.querySelectorAll('img')];if(ims.length){Promise.all(ims.map((m,i)=>fetch(m.src).then(r=>r.blob()).then(b=>new File([b],'anh-dan-'+i+'.png',{type:b.type||'image/png'})).catch(()=>null))).then(fs=>{fs=fs.filter(Boolean);if(fs.length){addFiles(fs);$('#status').textContent='Đã dán '+fs.length+' ảnh.'}})}pz.textContent=''},50)});
+
+// Nhận dạng chữ trên máy bằng Tesseract.js (tệp lưu kèm trang)
+const base=new URL('ocr/',document.baseURI).href;
+let wP=null;
+function loadLib(){return window.Tesseract?Promise.resolve():loadS(base+'tesseract.min.js')}
+const STEP={'loading tesseract core':'Đang tải bộ nhận dạng','initializing tesseract':'Đang khởi động','loading language traineddata':'Đang tải dữ liệu ngôn ngữ','initializing api':'Đang khởi động','recognizing text':'Đang nhận dạng chữ'};
+let curImg='';
+function prog(m){if(!m||!m.status)return;const p=Math.round((m.progress||0)*100);$('#bar').hidden=false;$('#barI').style.width=p+'%';$('#status').textContent=(STEP[m.status]||m.status)+curImg+'… '+p+'%'}
+function loadS(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('không tải được '+src.split('/').pop()));document.head.appendChild(s)})}
+async function engData(){if(!window.ENG_TRAINEDDATA_B64){$('#status').textContent='Đang tải dữ liệu chữ tiếng Anh (~4 MB)…';await loadS(base+'eng-data.js')}const s=atob(window.ENG_TRAINEDDATA_B64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+function getW(){return wP||(wP=loadLib().then(engData).then(u=>Tesseract.createWorker([{code:'eng',data:u}],1,{workerPath:base+'worker.min.js',corePath:base,cacheMethod:'none',logger:prog})).then(async w=>{await w.setParameters({preserve_interword_spaces:'1',tessedit_pageseg_mode:'6'});return w}).catch(e=>{wP=null;throw e}))}
+function prep(f){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const L=Math.max(im.width,im.height),s=L<1600?Math.min(2.5,2000/L):Math.min(1,2600/L),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.35)';x.drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(),'image/png')};im.onerror=no;im.src=URL.createObjectURL(f)})}
+function tidy(t){
+ let s=t.replace(/\r/g,'').replace(/[|_~`]/g,' ').replace(/-\n\s*/g,'').replace(/\n+/g,' ').replace(/\s+/g,' ').trim();
+ const m=s.match(/(ingredients?|ingrédients|ingredientes|thành phần|thanh phan|composition|inci)\s*[:：;.]?/i);
+ if(m)s=s.slice(m.index+m[0].length);
+ return s.replace(/\s*[,;]\s*/g,', ').replace(/\s+\./g,'.').replace(/^[,.\s]+/,'').trim();
+}
+$('#ocrBtn').onclick=async()=>{
+ const st=$('#status'),btn=$('#ocrBtn');btn.disabled=true;st.textContent='Đang tải bộ nhận dạng…';$('#bar').hidden=false;$('#barI').style.width='0%';
+ try{
+  const w=await getW();const parts=[];
+  for(let i=0;i<IMGS.length;i++){curImg=IMGS.length>1?' (ảnh '+(i+1)+'/'+IMGS.length+')':'';const {data}=await w.recognize(await prep(IMGS[i].file));parts.push(data.text)}
+  curImg='';
+  const txt=parts.map(tidy).filter(Boolean).join(', ');
+  if(!txt){st.textContent='Không nhận ra chữ. Hãy chụp gần và rõ hơn, hoặc dán thành phần.';return}
+  $('#inci').value=txt;
+  st.textContent='Đã đọc xong. Hãy soát lại danh sách với ảnh (chữ nhỏ dễ sai), rồi bấm Phân tích nếu cần sửa.';
+  analyze();
+ }catch(e){st.textContent='Không đọc được ảnh trên máy ('+(e&&e.message||'lỗi')+'). Hãy dán thành phần vào ô bên dưới.'}
+ finally{btn.disabled=!IMGS.length;$('#bar').hidden=true}
+};
+
+$('#anBtn').onclick=analyze;
+$('#pCat').onchange=()=>{if(last)analyze()};
+$('#demoBtn').onclick=()=>{$('#pName').value='Sữa rửa mặt tẩy tế bào chết (nhãn mẫu)';$('#pBrand').value='Nhãn mẫu minh họa';$('#pCat').value='scrub';$('#fNote').value='Dữ liệu mẫu, không gửi';$('#inci').value='Ingredients: Aqua, Glycerin, Sodium Laureth Sulfate, Polyethylene, Cocamidopropyl Betaine, Acrylates Copolymer, Acrylates/C10-30 Alkyl Acrylate Crosspolymer, PEG-7 Glyceryl Cocoate, Polyquaternium-7, Nylon 12, Salicylic Acid, Phenoxyethanol, Parfum, CI 42090';analyze()};
+$('#clrBtn').onclick=()=>{$('#paste').textContent='';$('#bar').hidden=true;['#fMa','#fDiem','#pName','#pBrand','#fXuat','#fGia','#fDung','#fLo','#fNote','#inci'].forEach(s=>$(s).value='');IMGS.forEach(m=>URL.revokeObjectURL(m.url));IMGS=[];drawThumbs();$('#status').textContent='';$('#sendMsg').textContent='';last=null;$('#sendBox').hidden=true;$('#res').innerHTML='<div class="verdict v0"><b>Chưa có dữ liệu</b>Nhập hoặc đọc thành phần rồi bấm Phân tích.</div>';scrollTo({top:0})};
+}
+</script>
+</body>
+</html>
