@@ -8,6 +8,12 @@
 <meta name="theme-color" content="#00a86b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vi nhựa INCI">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <script src="config.js"></script>
@@ -39,6 +45,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 10px
 <style>
 header{background:var(--em);color:#fff;padding:22px 0 18px}
 header p{margin:0;max-width:760px;opacity:.95}
+.inst{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}.inst button{background:#fff;color:#04140d;border-color:#fff}.inst span{font-size:14px}
 .acct{background:var(--card);border-bottom:2px solid var(--ink);padding:12px 0}
 .acct .row>div{flex:1 1 220px}.acct input{background:var(--bg)}
 .who{font-weight:600}.off{color:var(--a);font-weight:600}
@@ -46,6 +53,7 @@ header p{margin:0;max-width:760px;opacity:.95}
 <header><div class="wrap">
 <h1 id="appName">Khảo sát vi nhựa trong mỹ phẩm</h1>
 <p><span id="unit"></span> Chụp nhãn, đọc thành phần INCI, sàng lọc vi nhựa theo danh mục ba tầng và gửi phiếu về bảng dữ liệu chung của nhóm.</p>
+<div class="inst" id="instBox" hidden><button id="instBtn">Cài ứng dụng</button><span id="instTip"></span></div>
 </div></header>
 <section class="acct"><div class="wrap">
  <div id="noApi" class="off" hidden>Trang chưa được nối với Google Sheet (mở tệp config.js để dán địa chỉ máy chủ). Vẫn dùng được để soát nhãn và lưu phiếu trên máy.</div>
@@ -167,9 +175,13 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
 .ref summary{font-weight:800;cursor:pointer;min-height:30px}
 .legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px}@media(max-width:760px){.legend{grid-template-columns:minmax(0,1fr)}}
 .legend div{border-left:6px solid;padding:6px 12px}
+.lk{display:grid;gap:10px;max-width:720px}#lkOut b{font-size:18px}
+footer{border-top:2px solid var(--ink);padding:18px 0 30px}footer .row{justify-content:space-between}
 </style>
 <section class="ref wrap">
-<h2>Danh mục đối chiếu</h2>
+<h2>Tra cứu nhanh một thành phần</h2>
+<div class="lk"><input id="lkIn" placeholder="Gõ tên INCI, VD: Nylon-12, Carbomer, PMMA" autocomplete="off" aria-label="Tên thành phần cần tra"><div id="lkOut" class="small" aria-live="polite">Gõ một tên thành phần để biết có thuộc danh mục vi nhựa không.</div></div>
+<h2 style="margin-top:26px">Danh mục đối chiếu</h2>
 <div class="legend">
  <div style="border-color:var(--a)"><strong>Tầng A: mặc định là vi nhựa</strong><br><span class="small">Polyme tổng hợp gần như luôn ở dạng hạt rắn, không tan.</span></div>
  <div style="border-color:var(--b)"><strong>Tầng B: cần xác minh dạng tồn tại</strong><br><span class="small">Cùng tên INCI có thể là hạt rắn, nhũ tương tạo màng hay gel.</span></div>
@@ -181,6 +193,7 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
 <p>Tên INCI không cho biết dạng hạt, kích thước hay hàm lượng. Kết luận là sàng lọc theo nhãn; để khẳng định cần phân lập hạt và nhận dạng bằng FTIR/Raman.</p>
 </details>
 </section>
+<footer><div class="wrap row"><span class="small"><a href="chinh-sach-bao-mat.html">Chính sách bảo mật</a> · Kết luận là sàng lọc theo nhãn, cần FTIR/Raman để khẳng định.</span><span class="row"><button id="offBtn">Tải bộ đọc nhãn để dùng offline</button><span class="small" id="offMsg"></span></span></div></footer>
 
 <script>
 {
@@ -580,6 +593,34 @@ $('#anBtn').onclick=analyze;
 $('#pCat').onchange=()=>{if(last)analyze()};
 $('#demoBtn').onclick=()=>{$('#pName').value='Sữa rửa mặt tẩy tế bào chết (nhãn mẫu)';$('#pBrand').value='Nhãn mẫu minh họa';$('#pCat').value='scrub';$('#fNote').value='Dữ liệu mẫu, không gửi';$('#inci').value='Ingredients: Aqua, Glycerin, Sodium Laureth Sulfate, Polyethylene, Cocamidopropyl Betaine, Acrylates Copolymer, Acrylates/C10-30 Alkyl Acrylate Crosspolymer, PEG-7 Glyceryl Cocoate, Polyquaternium-7, Nylon 12, Salicylic Acid, Phenoxyethanol, Parfum, CI 42090';analyze()};
 $('#clrBtn').onclick=()=>{$('#paste').textContent='';$('#bar').hidden=true;['#fMa','#fDiem','#pName','#pBrand','#fXuat','#fGia','#fDung','#fLo','#fNote','#inci'].forEach(s=>$(s).value='');IMGS.forEach(m=>URL.revokeObjectURL(m.url));IMGS=[];drawThumbs();$('#status').textContent='';$('#sendMsg').textContent='';last=null;$('#sendBox').hidden=true;$('#res').innerHTML='<div class="verdict v0"><b>Chưa có dữ liệu</b>Nhập hoặc đọc thành phần rồi bấm Phân tích.</div>';scrollTo({top:0})};
+// ---------- tra cứu nhanh ----------
+const TN={A:'Tầng A: mặc định là vi nhựa',B:'Tầng B: cần xác minh dạng tồn tại',C:'Tầng C: ngoài phạm vi vi nhựa'};
+$('#lkIn').addEventListener('input',()=>{
+ const q=$('#lkIn').value.trim();const o=$('#lkOut');
+ if(!q){o.textContent='Gõ một tên thành phần để biết có thuộc danh mục vi nhựa không.';return}
+ const m=match(q);
+ if(m){o.innerHTML=`<span class="tag t${m.tier}">${m.tier}</span> <b>${esc(m.name)}</b> (${esc(m.poly)})<br>${esc(TN[m.tier])}. ${esc(m.fn)}.${m.how!=='khớp tên'?' <i>('+esc(m.how)+')</i>':''}`;return}
+ const nq=norm(q),sug=[...new Set(IDX.filter(x=>x[0].includes(nq)).map(x=>DB[x[1]][0]))].slice(0,6);
+ o.innerHTML=sug.length?'Gần giống: '+sug.map(s=>`<button type="button" class="sg" data-s="${esc(s)}" style="min-height:34px;padding:0 10px;margin:2px">${esc(s)}</button>`).join(''):'Không có trong danh mục vi nhựa. Có thể là chất không phải polyme, hoặc tên chưa được ghi nhận: hãy kiểm tra trên CosIng.';
+});
+$('#lkOut').addEventListener('click',e=>{const s=e.target.dataset?.s;if(s){$('#lkIn').value=s;$('#lkIn').dispatchEvent(new Event('input'))}});
+
+// ---------- cài ứng dụng ----------
+let deferred=null;const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;if(!standalone){$('#instBox').hidden=false;$('#instBtn').hidden=false;$('#instTip').textContent='Dùng như ứng dụng, mở được khi không có mạng.'}});
+$('#instBtn').onclick=async()=>{if(!deferred)return;deferred.prompt();const r=await deferred.userChoice;deferred=null;$('#instBox').hidden=r.outcome==='accepted'};
+addEventListener('appinstalled',()=>{$('#instBox').hidden=true});
+if(ios&&!standalone){$('#instBox').hidden=false;$('#instBtn').hidden=true;$('#instTip').textContent='Cài lên iPhone/iPad: mở bằng Safari, bấm nút Chia sẻ rồi chọn “Thêm vào MH chính”.'}
+
+// ---------- chạy offline ----------
+if('serviceWorker' in navigator){
+ navigator.serviceWorker.register('sw.js').catch(()=>{});
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='ocr-cached')$('#offMsg').textContent='Đã tải xong, đọc nhãn được cả khi mất mạng.';if(e.data==='ocr-cache-failed')$('#offMsg').textContent='Chưa tải được, thử lại khi mạng ổn định.'});
+ caches.open('ocr-v7.0.0').then(c=>c.keys()).then(k=>{if(k.length>=6){$('#offBtn').hidden=true;$('#offMsg').textContent='Bộ đọc nhãn đã sẵn sàng dùng offline.'}}).catch(()=>{});
+ $('#offBtn').onclick=async()=>{const r=await navigator.serviceWorker.ready;$('#offMsg').textContent='Đang tải khoảng 16 MB…';r.active&&r.active.postMessage('cache-ocr')};
+}else{$('#offBtn').hidden=true}
+
 }
 </script>
 </body>

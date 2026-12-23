@@ -1,10 +1,26 @@
 {
+  "id": "./",
   "name": "Khảo sát vi nhựa trong mỹ phẩm",
-  "short_name": "Vi nhựa",
-  "start_url": "./",
+  "short_name": "Vi nhựa INCI",
+  "description": "Chụp nhãn mỹ phẩm, đọc thành phần INCI, sàng lọc vi nhựa theo danh mục ba tầng và gửi phiếu khảo sát về bảng dữ liệu của nhóm nghiên cứu.",
+  "lang": "vi",
+  "dir": "ltr",
+  "start_url": "./?source=app",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#00a86b",
-  "lang": "vi",
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "categories": ["education", "utilities", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "screenshots/phone-1.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Phiếu mẫu: chụp nhãn và đọc thành phần" },
+    { "src": "screenshots/phone-2.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Kết quả sàng lọc vi nhựa" },
+    { "src": "screenshots/wide-1.png", "sizes": "1920x1080", "type": "image/png", "form_factor": "wide", "label": "Phiếu mẫu và kết quả trên máy tính" }
+  ]
 }
