@@ -72,6 +72,18 @@ Toàn bộ mất khoảng 20–30 phút. Làm theo thứ tự bước 1 → 4.
 - Nhập sai mã quá 8 lần trong 15 phút thì email đó bị chặn tạm thời.
 - Không cần triển khai lại khi thêm hoặc khóa thành viên.
 
+
+## Quản lý danh mục INCI (trang tính DanhMuc)
+
+Danh mục tên INCI dùng để sàng lọc nằm trong trang tính **DanhMuc**. Sửa ở đây là mọi máy dùng ứng dụng nhận danh mục mới, không phải sửa mã hay triển khai lại.
+
+- **Tạo lần đầu:** trong Apps Script chạy hàm **`taoDanhMuc`** (chỉ một lần; hàm không ghi đè nếu trang tính đã có dữ liệu).
+- **Các cột:** Tên INCI · Polyme/viết tắt · Chức năng · **Tầng** (chỉ nhận A, B hoặc C) · **Tên khác** (cách nhau bằng dấu `;`, ví dụ `Nylon 12; Polyamide-12`) · Nguồn, ghi chú · **Dùng** (`Không` để tạm bỏ một dòng mà không xóa).
+- **Thêm tên mới:** thêm một dòng ở cuối. **Đổi tầng:** sửa cột Tầng.
+- Ứng dụng tải danh mục mỗi lần mở khi có mạng, và giữ bản cuối cùng để dùng khi mất mạng.
+- **Phiên bản danh mục** (dạng `dm-3fa9c210`) do máy chủ tự tính từ nội dung: sửa bất kỳ ô nào thì mã đổi. Mỗi phiếu ghi phiên bản đã dùng vào cột cuối của trang tính DuLieu, để khi viết bài báo biết phiếu nào được sàng lọc theo danh mục nào. Nên ghi lại ngày và lý do mỗi lần sửa ở cột "Nguồn, ghi chú".
+- Các quy tắc theo họ tên (Nylon-x, Polyurethane-x, PEG-x, Polyquaternium-x…) vẫn nằm trong mã ứng dụng.
+
 ## Cách nhóm dùng trang
 
 1. Mở trang trên điện thoại. Có thể chọn **Thêm vào màn hình chính** để dùng như một ứng dụng.

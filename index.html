@@ -182,6 +182,7 @@ footer{border-top:2px solid var(--ink);padding:18px 0 30px}footer .row{justify-c
 <h2>Tra cứu nhanh một thành phần</h2>
 <div class="lk"><input id="lkIn" placeholder="Gõ tên INCI, VD: Nylon-12, Carbomer, PMMA" autocomplete="off" aria-label="Tên thành phần cần tra"><div id="lkOut" class="small" aria-live="polite">Gõ một tên thành phần để biết có thuộc danh mục vi nhựa không.</div></div>
 <h2 style="margin-top:26px">Danh mục đối chiếu</h2>
+<p class="small" id="catInfo" style="margin:0">Phiên bản danh mục: tích hợp sẵn.</p>
 <div class="legend">
  <div style="border-color:var(--a)"><strong>Tầng A: mặc định là vi nhựa</strong><br><span class="small">Polyme tổng hợp gần như luôn ở dạng hạt rắn, không tan.</span></div>
  <div style="border-color:var(--b)"><strong>Tầng B: cần xác minh dạng tồn tại</strong><br><span class="small">Cùng tên INCI có thể là hạt rắn, nhũ tương tạo màng hay gel.</span></div>
@@ -333,6 +334,11 @@ function match(raw){
 
 // Tìm tên INCI trong chuỗi dính liền (ảnh mất dấu phẩy)
 const LONG=IDX.filter(x=>x[0].length>=8).sort((a,b)=>b[0].length-a[0].length);
+function rebuildIndex(){
+ IDX.length=0;DB.forEach((d,i)=>{[d[0],...d[4]].forEach(n=>IDX.push([norm(n),i]))});
+ VOC.length=0;VOC.push(...new Set(IDX.flatMap(x=>x[0].split(/[\s/\-]+/)).concat(['copolymer','crosspolymer','polymer','acrylates','acrylate']).filter(w=>w.length>=5)));
+ LONG.length=0;LONG.push(...IDX.filter(x=>x[0].length>=8).sort((a,b)=>b[0].length-a[0].length));
+}
 function scanIn(raw){
  let s=' '+norm(raw)+' ';const out=[];
  for(const [n,i] of LONG){let k=s.indexOf(' '+n+' ');while(k>=0){out.push({at:k,i});s=s.slice(0,k+1)+'#'.repeat(n.length)+s.slice(k+1+n.length);k=s.indexOf(' '+n+' ')}}
@@ -359,8 +365,32 @@ $('#fLoai').innerHTML=LOAI.map(t=>`<option value="${esc(t)}">${esc(t||'Chọn…
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 $('#fNgay').value=today();
 
-$('#dbN').textContent=DB.length;
-$('#dbT tbody').innerHTML=DB.map(d=>`<tr><td><strong>${esc(d[0])}</strong>${d[4].length?`<br><span class="small">${esc(d[4].join(', '))}</span>`:''}</td><td>${esc(d[1])}</td><td>${esc(d[2])}</td><td><span class="tag t${d[3]}">${d[3]}</span></td></tr>`).join('');
+function drawDB(){$('#dbN').textContent=DB.length;
+$('#dbT tbody').innerHTML=DB.map(d=>`<tr><td><strong>${esc(d[0])}</strong>${d[4].length?`<br><span class="small">${esc(d[4].join(', '))}</span>`:''}</td><td>${esc(d[1])}</td><td>${esc(d[2])}</td><td><span class="tag t${d[3]}">${d[3]}</span></td></tr>`).join('');}
+drawDB();
+
+// ---------- danh mục từ Google Sheet ----------
+const CAT={version:'goc-2026-12',n:DB.length,src:'tích hợp sẵn trong ứng dụng',at:''};
+function drawCat(){$('#catInfo').textContent=`Phiên bản danh mục: ${CAT.version} · ${CAT.n} tên · nguồn: ${CAT.src}${CAT.at?' · tải lúc '+CAT.at:''}.`}
+function applyCat(c,src){
+ const items=(c&&Array.isArray(c.items)?c.items:[]).filter(x=>Array.isArray(x)&&String(x[0]||'').trim()&&/^[ABC]$/.test(String(x[3]||'').trim().toUpperCase()))
+  .map(x=>[String(x[0]).trim(),String(x[1]||''),String(x[2]||''),String(x[3]).trim().toUpperCase(),(Array.isArray(x[4])?x[4]:String(x[4]||'').split(';')).map(s=>String(s).trim()).filter(Boolean)]);
+ if(items.length<10)return false;
+ DB.length=0;DB.push(...items);rebuildIndex();
+ Object.assign(CAT,{version:String(c.version||'?'),n:items.length,src,at:c.at||''});
+ drawDB();drawCat();if(last)analyze();return true;
+}
+setTimeout(()=>{try{const s=JSON.parse(localStorage.getItem('vinhua-catalog')||'null');if(s)applyCat(s,'Google Sheet (bản lưu trên máy)')}catch{}drawCat();loadCat()},0);
+async function loadCat(){
+ if(!CFG.API_URL||!navigator.onLine)return;
+ try{
+  const r=await fetch(CFG.API_URL+(CFG.API_URL.includes('?')?'&':'?')+'action=catalog',{cache:'no-store'});
+  const c=await r.json();
+  if(c&&c.ok){c.at=new Date().toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
+   if(applyCat(c,'Google Sheet')){try{localStorage.setItem('vinhua-catalog',JSON.stringify(c))}catch{}}}
+ }catch{}
+}
+addEventListener('online',loadCat);
 
 // ---------- thông tin phiếu ----------
 const F={ma:'#fMa',ngay:'#fNgay',tinh:'#fTinh',loai:'#fLoai',diem:'#fDiem',ten:'#pName',hieu:'#pBrand',xuat:'#fXuat',gia:'#fGia',dung:'#fDung',lo:'#fLo',note:'#fNote'};
@@ -398,7 +428,7 @@ function reportHTML(r){
  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Báo cáo soát vi nhựa – ${esc(I.ma||I.ten||'mẫu')}</title>
 <style>body{font:15px/1.5 Arial,sans-serif;color:#111;max-width:900px;margin:30px auto;padding:0 20px}h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:22px 0 6px;border-bottom:2px solid #00a86b;padding-bottom:3px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid #ccc;padding:5px 7px;text-align:left;vertical-align:top}th{background:#eef6f2;width:32%}.v{padding:12px 14px;color:#fff;background:${col};border-radius:6px}.v b{font-size:20px}.m{color:#555;font-size:13px}</style></head><body>
 <h1>Báo cáo sàng lọc vi nhựa theo nhãn thành phần INCI</h1><div class="m">${esc(CFG.TEN_DU_AN)}${CFG.DON_VI?' – '+esc(CFG.DON_VI):''}<br>Lập lúc ${esc(fmtD(r.date))}${AUTH?' · Người lập: '+esc(AUTH.name):''}</div>
-<h2>1. Thông tin mẫu</h2><table>${row('Mã mẫu',I.ma)}${row('Ngày thu mẫu',I.ngay)}${row('Tỉnh/thành',I.tinh)}${row('Loại điểm bán',I.loai)}${row('Điểm bán, địa chỉ',I.diem)}${row('Tên sản phẩm',I.ten)}${row('Thương hiệu',I.hieu)}${row('Xuất xứ',I.xuat)}${row('Nhóm sản phẩm',I.nhom)}${row('Giá (VNĐ)',I.gia)}${row('Dung tích, khối lượng',I.dung)}${row('Số lô, hạn sử dụng',I.lo)}${row('Ghi chú',I.note)}${row('Số thành phần trên nhãn',String(r.n))}</table>
+<h2>1. Thông tin mẫu</h2><table>${row('Mã mẫu',I.ma)}${row('Ngày thu mẫu',I.ngay)}${row('Tỉnh/thành',I.tinh)}${row('Loại điểm bán',I.loai)}${row('Điểm bán, địa chỉ',I.diem)}${row('Tên sản phẩm',I.ten)}${row('Thương hiệu',I.hieu)}${row('Xuất xứ',I.xuat)}${row('Nhóm sản phẩm',I.nhom)}${row('Giá (VNĐ)',I.gia)}${row('Dung tích, khối lượng',I.dung)}${row('Số lô, hạn sử dụng',I.lo)}${row('Ghi chú',I.note)}${row('Số thành phần trên nhãn',String(r.n))}${row('Phiên bản danh mục',CAT.version+' ('+CAT.n+' tên)')}</table>
 <h2>2. Kết luận sơ bộ</h2><div class="v"><b>${r.v[1]}</b><br>${esc(r.v[2])}</div>
 ${r.warn.length?`<p><b>Từ mô tả hạt trên nhãn:</b> ${esc(r.warn.join('; '))}. Cần xác định thành phần của hạt.</p>`:''}<p>Tầng A: ${r.A.length} · Tầng B: ${r.B.length} · Tầng C (ngoài phạm vi): ${r.C.length}</p>
 <h2>3. Thành phần polyme nhận diện được</h2>${(r.A.length+r.B.length+r.C.length)?`<table><tr><th style="width:auto">#</th><th style="width:auto">Trên nhãn</th><th style="width:auto">Tên INCI đối chiếu</th><th style="width:auto">Polyme</th><th style="width:auto">Chức năng</th><th style="width:auto">Tầng</th></tr>${[...r.A,...r.B,...r.C].sort((a,b)=>a.pos-b.pos).map(tr).join('')}</table>`:'<p>Không có thành phần nào thuộc danh mục.</p>'}
@@ -479,7 +509,7 @@ async function buildRecord(r){
  return{id:uid(),taoLuc:new Date().toISOString(),trangThai:'cho',
   maMau:I.ma,ngayThu:I.ngay,tinh:I.tinh,loaiDiemBan:I.loai,diemBan:I.diem,tenSP:I.ten,thuongHieu:I.hieu,xuatXu:I.xuat,nhom:I.nhom,gia:I.gia,dungTich:I.dung,soLo:I.lo,ghiChu:I.note,
   ketLuan:r.v[1],soA:r.A.length,tangA:r.A.map(x=>x.m.name).join('; '),soB:r.B.length,tangB:r.B.map(x=>x.m.name).join('; '),tuMoTa:r.warn.join('; '),
-  inci:r.rows.map(x=>x.raw).join(', '),soTP:r.n,anh:imgs,soAnh:imgs.length};
+  inci:r.rows.map(x=>x.raw).join(', '),soTP:r.n,anh:imgs,soAnh:imgs.length,phienBanDM:CAT.version};
 }
 async function sendOne(p){
  if(!AUTH||!CFG.API_URL){p.trangThai='cho';await store.put(p);return false}
@@ -517,7 +547,7 @@ $('#sendBtn').onclick=async()=>{
 };
 $('#sendAll').onclick=async()=>{if(!AUTH){flash('#qMsg','Hãy đăng nhập trước.');return}await sendPending();flash('#qMsg','Đã thử gửi các phiếu chờ.')};
 $('#clrSent').onclick=async()=>{const b=$('#clrSent');if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Bấm lần nữa để xóa phiếu đã gửi';setTimeout(()=>{b.textContent='Xóa phiếu đã gửi khỏi máy';delete b.dataset.ok},4000);return}for(const p of await store.all())if(p.trangThai==='ok')await store.del(p.id);b.textContent='Xóa phiếu đã gửi khỏi máy';delete b.dataset.ok;drawQ()};
-const COLS=[['taoLuc','Lưu lúc'],['trangThai','Trạng thái'],['maMau','Mã mẫu'],['ngayThu','Ngày thu'],['tinh','Tỉnh/thành'],['loaiDiemBan','Loại điểm bán'],['diemBan','Điểm bán'],['tenSP','Tên sản phẩm'],['thuongHieu','Thương hiệu'],['xuatXu','Xuất xứ'],['nhom','Nhóm sản phẩm'],['gia','Giá (VNĐ)'],['dungTich','Dung tích'],['soLo','Số lô/HSD'],['ketLuan','Kết luận'],['soA','Số tầng A'],['tangA','Tầng A'],['soB','Số tầng B'],['tangB','Tầng B'],['tuMoTa','Từ mô tả hạt'],['soTP','Số TP'],['inci','Danh sách INCI'],['ghiChu','Ghi chú'],['soAnh','Số ảnh']];
+const COLS=[['taoLuc','Lưu lúc'],['trangThai','Trạng thái'],['maMau','Mã mẫu'],['ngayThu','Ngày thu'],['tinh','Tỉnh/thành'],['loaiDiemBan','Loại điểm bán'],['diemBan','Điểm bán'],['tenSP','Tên sản phẩm'],['thuongHieu','Thương hiệu'],['xuatXu','Xuất xứ'],['nhom','Nhóm sản phẩm'],['gia','Giá (VNĐ)'],['dungTich','Dung tích'],['soLo','Số lô/HSD'],['ketLuan','Kết luận'],['soA','Số tầng A'],['tangA','Tầng A'],['soB','Số tầng B'],['tangB','Tầng B'],['tuMoTa','Từ mô tả hạt'],['soTP','Số TP'],['inci','Danh sách INCI'],['ghiChu','Ghi chú'],['soAnh','Số ảnh'],['phienBanDM','Phiên bản danh mục']];
 $('#csvBtn').onclick=async()=>{const L=await store.all();if(!L.length){flash('#qMsg','Chưa có phiếu.');return}const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';save('phieu-khao-sat-vi-nhua.csv','﻿'+[COLS.map(c=>q(c[1])).join(','),...L.map(p=>COLS.map(c=>q(c[0]==='trangThai'?(STT[p[c[0]]]||STT.cho)[1]:p[c[0]])).join(','))].join('\r\n'),'text/csv')};
 $('#listBtn').onclick=async()=>{
  $('#listMsg').textContent='Đang tải…';
