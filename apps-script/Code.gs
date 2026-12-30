@@ -76,7 +76,10 @@ function setup() {
     us.appendRow([me, 'Quản lý', newCode_(), 'Hoạt động', 'quan ly']);
     us.getRange('C:C').setNumberFormat('@');
   }
-  folder_();
+  try { folder_(); } catch (err) {
+    Logger.log('CHƯA CÓ QUYỀN GOOGLE DRIVE nên chưa tạo được thư mục ảnh. Chạy hàm kiemTraQuyen và tích ô Google Drive khi Google hỏi quyền.');
+  }
+  try { taoDanhMuc(); } catch (err) { Logger.log('Chưa tạo được DanhMuc: ' + err); }
   const first = ss.getSheets()[0];
   if (first.getName() !== SHEET_DATA && first.getLastRow() === 0 && ss.getSheets().length > 2) ss.deleteSheet(first);
   Logger.log('Xong. Mã truy cập của quản lý nằm ở trang tính ThanhVien, ô C2.');
@@ -184,9 +187,11 @@ function submit_(rec, u) {
     // Lưu ảnh vào Drive
     const links = [];
     const imgs = Array.isArray(rec.anh) ? rec.anh.slice(0, MAX_IMAGES) : [];
+    let imgNote = '';
     if (imgs.length) {
-      const f = folder_();
-      imgs.forEach((d, i) => {
+      let f = null;
+      try { f = folder_(); } catch (err) { imgNote = 'Chưa lưu được ' + imgs.length + ' ảnh: máy chủ thiếu quyền Google Drive'; }
+      if (f) imgs.forEach((d, i) => {
         const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(d));
         if (!m) return;
         const bytes = Utilities.base64Decode(m[2]);
@@ -196,11 +201,11 @@ function submit_(rec, u) {
         links.push(f.createFile(Utilities.newBlob(bytes, m[1], name)).getUrl());
       });
     }
-    const extra = { _nhanLuc: new Date(), _nguoi: u.name, _email: u.email, _anh: links.join('\n') };
+    const extra = { _nhanLuc: new Date(), _nguoi: u.name, _email: u.email, _anh: links.length ? links.join('\n') : imgNote };
     const row = COLS.map(c => c[0] ? (c[0] in extra ? extra[c[0]] : cell_(rec[c[0]])) : '');
     row[0] = extra._nhanLuc;
     sh.appendRow(row);
-    return { ok: true, row: sh.getLastRow(), images: links.length };
+    return { ok: true, row: sh.getLastRow(), images: links.length, warning: imgNote || undefined };
   } finally {
     lock.releaseLock();
   }
@@ -222,6 +227,13 @@ function list_(u) {
 
 
 // ===================== DANH MỤC INCI =====================
+
+/** Kiểm tra và xin đủ quyền (Bảng tính + Google Drive). Chạy hàm này nếu gặp lỗi "permissions are not sufficient". */
+function kiemTraQuyen() {
+  SpreadsheetApp.getActive().getName();
+  const f = folder_();
+  Logger.log('Đủ quyền. Thư mục ảnh: ' + f.getName() + ' — ' + f.getUrl());
+}
 
 /** Chạy một lần để tạo trang tính DanhMuc với danh mục gốc. Không ghi đè nếu đã có dữ liệu. */
 function taoDanhMuc() {

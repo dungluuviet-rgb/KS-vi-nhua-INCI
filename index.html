@@ -517,7 +517,7 @@ async function sendOne(p){
  try{
   const {anh,trangThai,loi,dong,...rec}=p;
   const j=await api('submit',{record:{...rec,anh}});
-  p.trangThai='ok';p.loi='';p.dong=j.row||'';p.anh=[];await store.put(p);return true;
+  p.trangThai='ok';p.loi='';p.dong=j.row||'';p.canhBao=j.warning||'';if(!p.canhBao)p.anh=[];await store.put(p);return true;
  }catch(e){p.trangThai='loi';p.loi=e.message;await store.put(p);if(e.auth){AUTH=null;try{localStorage.removeItem('vinhua-auth')}catch{}drawAuth()}return false}
 }
 let sending=false;
@@ -541,7 +541,7 @@ $('#sendBtn').onclick=async()=>{
   if(!navigator.onLine){m.textContent='Đang ngoại tuyến: phiếu đã lưu, sẽ tự gửi khi có mạng.';return}
   m.textContent='Đang gửi'+(p.soAnh?' (kèm '+p.soAnh+' ảnh)':'')+'…';
   const ok=await sendOne(p);await drawQ();
-  m.textContent=ok?'Đã gửi phiếu '+p.maMau+(p.dong?' (dòng '+p.dong+' trong bảng)':'')+'. Bấm “Phiếu mới” để nhập mẫu tiếp theo.':'Chưa gửi được: '+p.loi+' Phiếu vẫn lưu trên máy, có thể gửi lại ở bảng bên dưới.';
+  m.textContent=ok?'Đã gửi phiếu '+p.maMau+(p.dong?' (dòng '+p.dong+' trong bảng)':'')+'.'+(p.canhBao?' Lưu ý: '+p.canhBao+'; ảnh vẫn giữ trên máy này.':' Bấm “Phiếu mới” để nhập mẫu tiếp theo.'):'Chưa gửi được: '+p.loi+' Phiếu vẫn lưu trên máy, có thể gửi lại ở bảng bên dưới.';
  }catch(e){m.textContent='Không lưu được phiếu: '+e.message}
  finally{$('#sendBtn').disabled=false}
 };

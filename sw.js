@@ -1,6 +1,6 @@
 // Service worker: cho phép mở ứng dụng và đọc nhãn khi không có mạng.
 // Đổi VERSION mỗi khi cập nhật trang để máy người dùng nhận bản mới.
-const VERSION = 'v3-2026-12-31';
+const VERSION = 'v4-2026-12-31';
 const SHELL = 'shell-' + VERSION;
 const OCR = 'ocr-v7.0.0';            // bộ đọc nhãn ít thay đổi, giữ qua các phiên bản
 const FONTS = 'fonts-v1';
